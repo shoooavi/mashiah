@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>מדד הגאולה | Real-Time</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;700&family=Rubik:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0a0a0a;
+            --card-bg: #1c1c1e;
+            --gold: #D4AF37;
+            --gold-glow: rgba(212, 175, 55, 0.3);
+            --text-main: #f5f5f7;
+            --text-muted: #86868b;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Rubik', sans-serif;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        h1 {
+            font-family: 'Heebo', sans-serif;
+            font-weight: 300;
+            letter-spacing: 2px;
+            color: var(--gold);
+            text-shadow: 0 0 10px var(--gold-glow);
+            margin-bottom: 30px;
+        }
+
+        .gauge-container {
+            position: relative;
+            width: 260px;
+            height: 260px;
+            margin-bottom: 40px;
+        }
+
+        .gauge-ring {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: conic-gradient(var(--gold) 0% 0%, #333 0% 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 40px var(--gold-glow);
+            transition: background 1.5s ease-out;
+        }
+
+        .gauge-inner {
+            width: 90%;
+            height: 90%;
+            background-color: var(--bg-color);
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2;
+        }
+
+        .score-number { font-size: 4.5rem; font-weight: 700; color: var(--text-main); }
+        .score-label { font-size: 1rem; color: var(--text-muted); margin-top: -10px; }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            width: 100%;
+            max-width: 900px;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid #333;
+            border-radius: 16px;
+            padding: 20px;
+            transition: transform 0.2s;
+        }
+        .card:hover { border-color: var(--gold); }
+
+        .card-header { font-size: 0.9rem; color: var(--gold); margin-bottom: 10px; }
+        .card-value { font-size: 1.8rem; font-weight: 700; margin-bottom: 5px; }
+        .card-status { font-size: 0.9rem; color: var(--text-muted); }
+        .quote { font-size: 0.8rem; font-style: italic; opacity: 0.6; margin-top: 15px; border-top: 1px solid #333; padding-top: 10px; }
+
+        .loader {
+            border: 4px solid #333; border-top: 4px solid var(--gold); border-radius: 50%; width: 40px; height: 40px;
+            animation: spin 1s linear infinite; margin: auto;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        #last-updated { margin-top: 30px; font-size: 0.8rem; color: #555; }
+    </style>
+</head>
+<body>
+
+    <h1>מדד הגאולה</h1>
+
+    <div id="loader-view">
+        <div class="loader"></div>
+        <p style="text-align:center; color:#888; margin-top:10px;">טוען נתוני אמת...</p>
+    </div>
+
+    <div id="app-view" style="display: none; width: 100%; flex-direction: column; align-items: center;">
+        
+        <div class="gauge-container">
+            <div class="gauge-ring" id="gauge-ring">
+                <div class="gauge-inner">
+                    <div class="score-number" id="main-score">0%</div>
+                    <div class="score-label">הסתברות גאולה</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="metrics-grid">
+            <div class="card">
+                <div class="card-header">כלכלה</div>
+                <div class="card-value" id="finance-val">--</div>
+                <div class="card-status" id="finance-status">--</div>
+                <div class="quote">"עד שתכלה פרוטה מן הכיס"</div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">חברה וקיטוב</div>
+                <div class="card-value" id="news-val">--</div>
+                <div class="card-status" id="news-status">--</div>
+                <div class="quote">"חוצפה יסגא... פני הדור כפני הכלב"</div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">היסח הדעת</div>
+                <div class="card-value" id="trends-val">--</div>
+                <div class="card-status" id="trends-status">--</div>
+                <div class="quote">"בהיסח הדעת בא"</div>
+            </div>
+        </div>
+
+        <div id="last-updated">ממתין לעדכון...</div>
+    </div>
+
+    <script>
+        async function fetchData() {
+            try {
+                // הוספת פרמטר זמן כדי שהדפדפן יחשוב שזו כתובת חדשה ולא ישמור cache
+                const uniqueUrl = `/api/check?cb=${new Date().getTime()}`;
+                
+                const response = await fetch(uniqueUrl);
+                const data = await response.json();
+
+                if (data.status === "שבת שלום") {
+                    document.getElementById('main-score').innerText = "שבת";
+                    document.getElementById('gauge-ring').style.background = `conic-gradient(#333 0% 100%)`;
+                    return;
+                }
+
+                // עדכון המדד
+                const score = data.totalScore;
+                updateGauge(score);
+
+                // עדכון נתונים
+                document.getElementById('finance-val').innerText = data.metrics.finance.value;
+                document.getElementById('finance-status').innerText = data.metrics.finance.text;
+
+                document.getElementById('news-val').innerText = data.metrics.news.value;
+                document.getElementById('news-status').innerText = data.metrics.news.text;
+
+                document.getElementById('trends-val').innerText = data.metrics.trends.value;
+                document.getElementById('trends-status').innerText = data.metrics.trends.text;
+
+                // עדכון שעת בדיקה
+                document.getElementById('last-updated').innerText = `עודכן לאחרונה: ${data.timestamp}`;
+                document.getElementById('last-updated').style.color = "#444"; 
+
+                // הצגת האפליקציה
+                document.getElementById('loader-view').style.display = 'none';
+                document.getElementById('app-view').style.display = 'flex';
+
+            } catch (error) {
+                console.error(error);
+                document.getElementById('last-updated').innerText = "שגיאת תקשורת";
+            }
+        }
+
+        function updateGauge(percent) {
+            const ring = document.getElementById('gauge-ring');
+            const text = document.getElementById('main-score');
+            let current = 0;
+            const interval = setInterval(() => {
+                if (current >= percent) clearInterval(interval);
+                else {
+                    current++;
+                    text.innerText = current + '%';
+                    ring.style.background = `conic-gradient(var(--gold) ${current}%, #333 ${current}% 100%)`;
+                }
+            }, 10);
+        }
+
+        // הפעלה ראשונה
+        fetchData();
+        
+        // רענון אוטומטי כל דקה
+        setInterval(fetchData, 60000);
+    </script>
+</body>
+</html>

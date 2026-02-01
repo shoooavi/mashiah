@@ -1,0 +1,13 @@
+{
+  "name": "geula-meter",
+  "version": "1.0.0",
+  "scripts": {
+    "start": "node api/check.js"
+  },
+  "dependencies": {
+    "yahoo-finance2": "^2.4.3",
+    "google-trends-api": "^4.9.2",
+    "rss-parser": "^3.13.0",
+    "node-fetch": "^3.3.2"
+  }
+}
